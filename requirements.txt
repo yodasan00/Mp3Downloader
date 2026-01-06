@@ -1,0 +1,4 @@
+Flask>=2.2
+ytmusicapi>=1.7.0
+yt-dlp>=2023.12.30
+gunicorn
