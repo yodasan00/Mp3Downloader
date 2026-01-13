@@ -86,6 +86,21 @@ def convert_webm_to_ogg(webm_path):
 
     return ogg_path
 
+def convert_webm_to_mp3(webm_path):
+    mp3_path = webm_path.replace(".webm", ".mp3")
+
+    cmd = (
+        f'ffmpeg -y -i "{webm_path}" '
+        f'-vn -ab 128k "{mp3_path}"'
+    )
+
+    os.system(cmd)
+
+    if not os.path.exists(mp3_path) or os.path.getsize(mp3_path) == 0:
+        raise RuntimeError("MP3 conversion failed")
+
+    return mp3_path
+
 
 # ================= API =================
 
@@ -171,7 +186,38 @@ def download_voice():
     delete_file_later(ogg_path, delay=120)
 
     return response
+@app.route("/download/mp3", methods=["POST"])
 
+
+def download_mp3():
+    global LAST_REQUEST
+
+    if time.time() - LAST_REQUEST < 5:
+        return jsonify({"error": "Too many requests"}), 429
+    LAST_REQUEST = time.time()
+
+    data = request.get_json(force=True, silent=True)
+    if not data or "query" not in data:
+        return jsonify({"error": "Missing query"}), 400
+
+    song = search_song(data["query"])
+    if not song:
+        return jsonify({"error": "Song not found"}), 404
+
+    webm_path = download_webm(song["videoId"])
+    mp3_path = convert_webm_to_mp3(webm_path)
+
+    response = send_file(
+        mp3_path,
+        mimetype="audio/mpeg",
+        as_attachment=True,
+        download_name=f"{song['title']} - {song['artist']}.mp3"
+    )
+
+    delete_file_later(webm_path, delay=120)
+    delete_file_later(mp3_path, delay=120)
+
+    return response
 
 # ================= RUN =================
 
