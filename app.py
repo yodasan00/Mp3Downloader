@@ -101,6 +101,22 @@ def convert_webm_to_mp3(webm_path):
 
     return mp3_path
 
+def convert_webm_to_m4a(webm_path):
+    m4a_path = webm_path.replace(".webm", ".m4a")
+
+    cmd = (
+        f'ffmpeg -y -i "{webm_path}" '
+        f'-c:a aac -b:a 128k "{m4a_path}"'
+    )
+
+    os.system(cmd)
+
+    if not os.path.exists(m4a_path) or os.path.getsize(m4a_path) == 0:
+        raise RuntimeError("M4A conversion failed")
+
+    return m4a_path
+
+
 
 # ================= API =================
 
@@ -216,6 +232,37 @@ def download_mp3():
 
     delete_file_later(webm_path, delay=120)
     delete_file_later(mp3_path, delay=120)
+
+    return response
+
+@app.route("/download/m4a", methods=["POST"])
+def download_m4a():
+    global LAST_REQUEST
+
+    if time.time() - LAST_REQUEST < 5:
+        return jsonify({"error": "Too many requests"}), 429
+    LAST_REQUEST = time.time()
+
+    data = request.get_json(force=True, silent=True)
+    if not data or "query" not in data:
+        return jsonify({"error": "Missing query"}), 400
+
+    song = search_song(data["query"])
+    if not song:
+        return jsonify({"error": "Song not found"}), 404
+
+    webm_path = download_webm(song["videoId"])
+    m4a_path = convert_webm_to_m4a(webm_path)
+
+    response = send_file(
+        m4a_path,
+        mimetype="audio/mp4",
+        as_attachment=False,
+        download_name=f"{song['title']} - {song['artist']}.m4a"
+    )
+
+    delete_file_later(webm_path, delay=120)
+    delete_file_later(m4a_path, delay=120)
 
     return response
 
